@@ -90,6 +90,12 @@ const slaktParametre: SlaktParam[] = [
   'slaktevektTotal',
 ]
 
+/**
+ * Parametrene som teller med i poengsummen. Slaktpris totalt vises kun som informasjon,
+ * siden den allerede er dekket av slaktpris snitt og slaktevekt totalt.
+ */
+const slaktPoengParametre = slaktParametre.filter((param) => param !== 'slaktPrisTotal')
+
 const slaktParamLabel: Record<SlaktParam, string> = {
   slaktKategori: 'Slaktekategori',
   slaktPris: 'Slaktpris snitt',
@@ -753,6 +759,10 @@ function SlaktingSeksjon() {
   const forelderKolonne = erVaer ? 'Vær' : 'Sau'
 
   const aktiveParametre = slaktParametre.filter((param) => valgteParametre[param])
+  const aktivePoengParametre = slaktPoengParametre.filter((param) => valgteParametre[param])
+  // Er kun slaktpris totalt valgt, sorteres tabellen etter den i stedet for å bli tom.
+  const rangeringsParametre =
+    aktivePoengParametre.length > 0 ? aktivePoengParametre : aktiveParametre
 
   const alleMorStatistikker = useMemo<MorSlaktStatistikk[]>(
     () =>
@@ -763,8 +773,8 @@ function SlaktingSeksjon() {
   )
 
   const rangerteMoedre = useMemo<RangertMor[]>(
-    () => beregnRangering(alleMorStatistikker, aktiveParametre, slaktParamLavestErBest),
-    [alleMorStatistikker, aktiveParametre],
+    () => beregnRangering(alleMorStatistikker, rangeringsParametre, slaktParamLavestErBest),
+    [alleMorStatistikker, rangeringsParametre],
   )
 
   function vekslParam(param: SlaktParam) {
@@ -834,7 +844,7 @@ function SlaktingSeksjon() {
               {aktiveParametre.map((param) => (
                 <Table.Th key={param}>{slaktParamLabel[param]}</Table.Th>
               ))}
-              {aktiveParametre.length > 1 && <Table.Th>Poengsum</Table.Th>}
+              {rangeringsParametre.length > 1 && <Table.Th>Poengsum</Table.Th>}
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
@@ -862,7 +872,7 @@ function SlaktingSeksjon() {
                     </Table.Td>
                   )
                 })}
-                {aktiveParametre.length > 1 && <Table.Td>{rad.poengsum.toFixed(0)}</Table.Td>}
+                {rangeringsParametre.length > 1 && <Table.Td>{rad.poengsum.toFixed(0)}</Table.Td>}
               </Table.Tr>
             ))}
           </Table.Tbody>
@@ -897,8 +907,13 @@ function SlaktingSeksjon() {
               poengsum, altså fra best til verst.
             </List.Item>
             <List.Item>
+              Slaktpris totalt vises kun som informasjon og teller ikke med i poengsummen,
+              siden den allerede er dekket av slaktpris snitt og slaktevekt totalt. Er den
+              eneste valgte parameter, sorteres tabellen etter den.
+            </List.Item>
+            <List.Item>
               Kun {forelderFlertall} med minst ett lam som har en registrert verdi for
-              minst én av de valgte parametrene vises i tabellen.
+              minst én av de valgte parametrene som teller med, vises i tabellen.
             </List.Item>
           </List>
         </div>
@@ -924,7 +939,7 @@ const bestSoyeLavestErBest: Record<BestSoyeParam, boolean> = {
 
 const bestSoyeAntallLabel: Record<BestSoyeParam, (antall: number) => string> = {
   lamming: (antall) => `${antall}/${lamParametre.length} parametre`,
-  slakting: (antall) => `${antall}/${slaktParametre.length} parametre`,
+  slakting: (antall) => `${antall}/${slaktPoengParametre.length} parametre`,
 }
 
 interface BestSoyeParamStat {
@@ -984,7 +999,7 @@ function BestSoyeSeksjon() {
     )
     const slaktingResultater = beregnRangering(
       slaktStatistikker,
-      slaktParametre,
+      slaktPoengParametre,
       slaktParamLavestErBest,
     )
     const slaktingMap = new Map(
@@ -1133,8 +1148,8 @@ function BestSoyeSeksjon() {
             </List.Item>
             <List.Item>
               Slakting-poengsummen hentes på samme måte fra beregningen på Slakting-siden
-              (slaktekategori, samt slaktpris og slaktevekt – både snitt og totalt), også alltid med
-              alle parametrene slått på der.
+              (slaktekategori, slaktpris snitt, og slaktevekt snitt og totalt), også alltid
+              med alle disse parametrene slått på. Slaktpris totalt teller ikke med.
             </List.Item>
             <List.Item>
               De to poengsummene (0–100) normaliseres på nytt mot hverandre, hver for seg,
