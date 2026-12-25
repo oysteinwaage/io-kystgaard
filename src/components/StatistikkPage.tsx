@@ -75,18 +75,25 @@ const lammeAarOptions = Array.from(
   (_, i) => String(sisteLammeAar - i),
 )
 
-type SlaktParam = 'slaktKategori' | 'slaktPris' | 'slaktevekt' | 'slaktevektTotal'
+type SlaktParam =
+  | 'slaktKategori'
+  | 'slaktPris'
+  | 'slaktPrisTotal'
+  | 'slaktevekt'
+  | 'slaktevektTotal'
 
 const slaktParametre: SlaktParam[] = [
   'slaktKategori',
   'slaktPris',
+  'slaktPrisTotal',
   'slaktevekt',
   'slaktevektTotal',
 ]
 
 const slaktParamLabel: Record<SlaktParam, string> = {
   slaktKategori: 'Slaktekategori',
-  slaktPris: 'Slaktpris',
+  slaktPris: 'Slaktpris snitt',
+  slaktPrisTotal: 'Slaktpris totalt',
   slaktevekt: 'Slaktevekt snitt',
   slaktevektTotal: 'Slaktevekt totalt',
 }
@@ -95,6 +102,7 @@ const slaktParamLabel: Record<SlaktParam, string> = {
 const slaktParamLavestErBest: Record<SlaktParam, boolean> = {
   slaktKategori: false,
   slaktPris: false,
+  slaktPrisTotal: false,
   slaktevekt: false,
   slaktevektTotal: false,
 }
@@ -108,6 +116,7 @@ interface MorSlaktStatistikk {
   mor: StatistikkForelder
   slaktKategori: ParamStat
   slaktPris: ParamStat
+  slaktPrisTotal: ParamStat
   slaktevekt: ParamStat
   slaktevektTotal: ParamStat
 }
@@ -184,6 +193,7 @@ function beregnRangering<
 function beregnMorStatistikk(mor: StatistikkForelder, barn: SauMedId[]): MorSlaktStatistikk {
   const medSlaktKategori = barn.filter((b) => b.slaktKategori)
   const medSlaktPris = barn.filter((b) => b.slaktPris != null)
+  const slaktPrisVerdier = medSlaktPris.map((b) => b.slaktPris as number)
   const medSlaktevekt = barn.filter((b) => b.slaktevekt != null)
   const slaktevektVerdier = medSlaktevekt.map((b) => b.slaktevekt as number)
 
@@ -194,7 +204,11 @@ function beregnMorStatistikk(mor: StatistikkForelder, barn: SauMedId[]): MorSlak
       antall: medSlaktKategori.length,
     },
     slaktPris: {
-      snitt: gjennomsnitt(medSlaktPris.map((b) => b.slaktPris as number)),
+      snitt: gjennomsnitt(slaktPrisVerdier),
+      antall: medSlaktPris.length,
+    },
+    slaktPrisTotal: {
+      snitt: sum(slaktPrisVerdier),
       antall: medSlaktPris.length,
     },
     slaktevekt: {
@@ -213,6 +227,7 @@ function formatterParamverdi(param: SlaktParam, snitt: number): string {
     case 'slaktKategori':
       return `${europKodeForTallverdi(snitt)} (${snitt.toFixed(1)})`
     case 'slaktPris':
+    case 'slaktPrisTotal':
       return `${Math.round(snitt).toLocaleString('nb-NO')} kr`
     case 'slaktevekt':
     case 'slaktevektTotal':
@@ -726,6 +741,7 @@ function SlaktingSeksjon() {
   const [valgteParametre, setValgteParametre] = useState<Record<SlaktParam, boolean>>({
     slaktKategori: true,
     slaktPris: true,
+    slaktPrisTotal: true,
     slaktevekt: true,
     slaktevektTotal: true,
   })
@@ -861,18 +877,18 @@ function SlaktingSeksjon() {
           </Text>
           <List size="sm" c="dimmed" spacing="0.25rem">
             <List.Item>
-              For slaktekategori, slaktpris og slaktevekt snitt beregnes et snitt per{' '}
+              For slaktekategori, slaktpris snitt og slaktevekt snitt beregnes et snitt per{' '}
               {erVaer ? 'vær' : 'sau'}, basert på lammene {forelderPossessiv} som har en
               registrert verdi for den parameteren (slaktekategori gjøres om til en
               tallverdi fra 1 for P− til 15 for E+, slik at den kan regnes på som et tall).
-              For slaktevekt totalt summeres slaktevekten til alle lammene{' '}
-              {forelderPossessiv} i stedet, siden det sier noe om samlet kjøttproduksjon og
-              ikke bare kvaliteten pr lam.
+              For slaktpris totalt og slaktevekt totalt summeres verdiene til alle lammene{' '}
+              {forelderPossessiv} i stedet, siden det sier noe om samlet inntekt og
+              kjøttproduksjon, og ikke bare kvaliteten pr lam.
             </List.Item>
             <List.Item>
               Verdiene normaliseres deretter hver for seg til en skala fra 0 til 1, ut fra
               laveste og høyeste verdi blant alle {forelderFlertall} – slik at kategori,
-              pris og de to vektmålene kan vektes likt selv om de har helt forskjellige
+              pris- og vektmålene kan vektes likt selv om de har helt forskjellige
               enheter.
             </List.Item>
             <List.Item>
@@ -1117,7 +1133,7 @@ function BestSoyeSeksjon() {
             </List.Item>
             <List.Item>
               Slakting-poengsummen hentes på samme måte fra beregningen på Slakting-siden
-              (slaktekategori, slaktpris, og slaktevekt snitt og totalt), også alltid med
+              (slaktekategori, samt slaktpris og slaktevekt – både snitt og totalt), også alltid med
               alle parametrene slått på der.
             </List.Item>
             <List.Item>
